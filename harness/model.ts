@@ -1,9 +1,17 @@
-import { openai } from "@ai-sdk/openai";
+import { config } from "dotenv";
+import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
+
+// Imports run before the server's own config() call, and this provider reads
+// its key right here, so .dev.vars has to be loaded first.
+config({ path: ".dev.vars" });
+
+const ionos = createOpenAICompatible({
+  name: "ionos",
+  baseURL: "https://openai.inference.de-txl.ionos.com/v1",
+  apiKey: process.env.IONOS_API_TOKEN,
+  includeUsage: true,
+});
 
 // The one place the model is configured.
-//   - cheaper for a workshop → a "-mini" / "-nano" variant (e.g. "gpt-5-mini")
-//   - this default            → "gpt-5.5"
-//
-// The provider reads OPENAI_API_KEY from the environment at request time
-// (the server loads it from .dev.vars on startup).
-export const model = openai("gpt-5.5");
+// Qwen3.5 thinks before it answers by default.
+export const model = ionos("Qwen/Qwen3.5-9B");
