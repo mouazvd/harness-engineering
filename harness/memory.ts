@@ -7,8 +7,8 @@ import { model } from "./model";
 // Token budget — not turn count — is what actually drives context bloat, and it
 // holds up even when the model batches many tool calls into one turn.
 // (Rough estimate: ~4 chars per token. Kept low so compaction kicks in on a short task.)
-export const MAX_CONTEXT_TOKENS = 3000;
-export const KEEP_CONTEXT_TOKENS = 1500;
+export const MAX_CONTEXT_TOKENS = 500;
+export const KEEP_CONTEXT_TOKENS = 200;
 
 export function estimateTokens(messages: ModelMessage[]): number {
   const chars = messages.reduce(
@@ -32,13 +32,14 @@ export function buildContext(
   summary: string,
   turns: ModelMessage[][],
 ): ModelMessage[] {
+  // One system message only: Qwen rejects any system message after the first.
+  const system = summary
+    ? `${systemPrompt}\n\nSummary of earlier work so far:\n${summary}`
+    : systemPrompt;
   const context: ModelMessage[] = [
-    { role: "system", content: systemPrompt }, // the CURRENT agent's prompt
+    { role: "system", content: system },
     { role: "user", content: task }, // the goal is pinned, never summarized away
   ];
-  if (summary) {
-    context.push({ role: "system", content: `Summary of earlier work so far:\n${summary}` });
-  }
   for (const turn of turns) context.push(...turn); // recent turns, verbatim
   return context;
 }

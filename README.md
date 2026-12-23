@@ -2,7 +2,8 @@
 
 > Stop building scripts. Start building durable multi-agent systems.
 
-This is a companion repo for the [Master.dev Harness Engineering course](https://master.dev/courses/agent-harness/) covering the infrastructure layer around an LLM — the **harness** — that makes agents survive production. Move past basic while-loops and API wrappers and learn the
+A one-day, hands-on workshop on the infrastructure layer around an LLM — the **harness** — that
+makes agents survive production. Move past basic while-loops and API wrappers and learn the
 patterns that keep agents durable, isolated, memory-aware, and coordinated.
 
 Instead of one large cumulative project, each lesson tackles a **new architectural pattern**: you
@@ -52,20 +53,20 @@ Notes live alongside the code under `lessons/`. You can read them three ways:
 ### 1. Clone and install
 
 ```bash
-git clone git@github.com:Hendrixer/harness-engineering.git
+git clone <this repo url>
 cd harness-engineering
 npm install
 ```
 
 ### 2. Configure environment variables
 
-Copy `.dev.vars.example` to `.dev.vars` and fill in your keys. An OpenAI API key is required from
-Lesson 1; **Lesson 2 (durable execution) adds a Postgres database** — grab a free instant one from
-[neon.new](https://neon.new) and use its **direct** connection string (not the `-pooler` host).
+Copy `.dev.vars.example` to `.dev.vars` and fill in your keys. You need an IONOS AI Model Hub token
+and a Postgres connection string (e.g. a free [Neon](https://neon.tech) database). The server creates
+its tables on startup.
 
 ```
-OPENAI_API_KEY=sk-...
-DATABASE_URL=postgresql://user:password@host/db?sslmode=require   # Lesson 2+
+IONOS_API_TOKEN=...
+DATABASE_URL=postgresql://user:password@host/dbname?sslmode=require
 ```
 
 ### 3. Run things
@@ -91,7 +92,7 @@ You build the real (brittle) agent loop in Lesson 1.
 
 - **Runtime:** Node.js + TypeScript, run with `tsx` (no build step for the server).
 - **Server:** Express + `ws` — hosts the harness and streams its event log to the browser over one WebSocket.
-- **LLM:** OpenAI (GPT-5.5) via the Vercel AI SDK (server-side only; the harness owns the transport).
+- **LLM:** IONOS AI Model Hub (Qwen3.5 9B) via the Vercel AI SDK (server-side only; the harness owns the transport).
 - **UI:** Vite + React, styled with prompt-kit (shadcn/ui + Tailwind). The inspector renders the harness event stream; **students don't build the UI.**
 - **Notes:** VitePress.
 - Libraries for durable execution, sandboxing, and state are introduced per lesson.

@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import vm from "node:vm";
 
 // The harness is the security boundary. When the agent writes code (Code Mode),
@@ -20,6 +21,15 @@ export type SandboxResult =
 
 export type SandboxApi = Record<string, (...args: any[]) => unknown>;
 
+// If the model's code calls an async function without `await`, its error never
+// reaches our try/catch, and Node would exit. Collect it for the run it came from.
+const unawaitedErrors = new AsyncLocalStorage<unknown[]>();
+process.on("unhandledRejection", (reason) => {
+  const errors = unawaitedErrors.getStore();
+  if (!errors) throw reason; // not sandbox code: crash as usual
+  errors.push(reason);
+});
+
 export async function runInSandbox(
   code: string,
   api: SandboxApi,
@@ -27,6 +37,7 @@ export async function runInSandbox(
 ): Promise<SandboxResult> {
   const timeoutMs = opts.timeoutMs ?? 2000;
   const logs: string[] = [];
+  const errors: unknown[] = [];
 
   // The ENTIRE global the code can see. Frozen so the code can't add to it.
   const context = vm.createContext({
@@ -40,10 +51,15 @@ export async function runInSandbox(
 
   try {
     // `timeout` bounds the SYNCHRONOUS portion (a sync infinite loop dies here).
-    const pending = vm.runInContext(wrapped, context, { timeout: timeoutMs }) as Promise<unknown>;
+    const pending = unawaitedErrors.run(errors, () =>
+      vm.runInContext(wrapped, context, { timeout: timeoutMs }),
+    ) as Promise<unknown>;
     // Backstop for async hangs. (vm can't actually KILL the leaked async work —
     // a real isolate can. We surface a clean error to the model regardless.)
     const result = await withTimeout(pending, timeoutMs);
+    // Node reports unawaited errors just after this tick, so give it one.
+    await new Promise((resolve) => setImmediate(resolve));
+    if (errors.length > 0) throw errors[0];
     return { ok: true, result, logs };
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : String(err), logs };

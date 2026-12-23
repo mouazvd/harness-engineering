@@ -31,4 +31,10 @@ show("3) require('fs') (blocked):", await runInSandbox(`return require("fs").rea
 // 4. Errors come back structured, so the model can read them and self-correct.
 show("4) a bug (structured error):", await runInSandbox(`return totallyUndefined.value`, api));
 
+// 5. Same, when the code forgets to `await` — this must not crash the harness.
+show(
+  "5) an unawaited bug (structured error):",
+  await runInSandbox(`async function main() { await classifyItem(); } main();`, api),
+);
+
 process.exit(0);

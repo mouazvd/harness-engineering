@@ -19,16 +19,15 @@ async function main() {
   // Point DBOS at the same Postgres for its checkpoint store, then launch it.
   // launch() ALSO recovers any workflows that were mid-flight when the process
   // last died, resuming each from its last completed step.
-  DBOS.setConfig({ name: "harness", systemDatabaseUrl: process.env.DATABASE_URL });
+  DBOS.setConfig({
+    name: "harness",
+    systemDatabaseUrl: process.env.DATABASE_URL,
+  });
   await DBOS.launch();
 
   const app = express();
-  app.use(express.json());
-  app.use((req, res, next) => {
+  app.use((_req, res, next) => {
     res.setHeader("Access-Control-Allow-Origin", "*"); // inspector runs on a different port
-    res.setHeader("Access-Control-Allow-Headers", "Content-Type");
-    res.setHeader("Access-Control-Allow-Methods", "GET,POST,OPTIONS");
-    if (req.method === "OPTIONS") return res.sendStatus(204);
     next();
   });
   app.get("/health", (_req, res) => res.json({ ok: true }));
@@ -36,14 +35,6 @@ async function main() {
   // Clear the durable log. The inspector calls this, then reloads.
   app.post("/api/clear", async (_req, res) => {
     await clearEventLog();
-    res.json({ ok: true });
-  });
-
-  // Human-in-the-loop: deliver an approval decision to a suspended workflow.
-  // DBOS.send wakes its recv() — even days later, even after a restart.
-  app.post("/api/approve/:workflowId", async (req, res) => {
-    const approved = Boolean(req.body?.approved);
-    await DBOS.send(req.params.workflowId, { approved }, "approval");
     res.json({ ok: true });
   });
 
@@ -72,7 +63,9 @@ async function main() {
       if (message.type === "submit_task") {
         // Pick the runtime: the single-agent loop, or the supervisor.
         const workflow =
-          message.mode === "supervised" ? runSupervisorWorkflow : runAgentWorkflow;
+          message.mode === "supervised"
+            ? runSupervisorWorkflow
+            : runAgentWorkflow;
         await DBOS.startWorkflow(workflow)(message.input);
       }
     });
@@ -82,7 +75,9 @@ async function main() {
   });
 
   server.listen(PORT, () => {
-    console.log(`harness server listening on http://localhost:${PORT}  (ws: /ws)`);
+    console.log(
+      `harness server listening on http://localhost:${PORT}  (ws: /ws)`,
+    );
   });
 }
 
