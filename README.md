@@ -1,5 +1,6 @@
-# Harness Engineering & Agent Orchestration
 
+# Harness Engineering & Agent Orchestration
+<img width="751" height="449" alt="SCR-20261223-omoy" src="https://github.com/user-attachments/assets/479a4c18-f129-4f5a-ab12-c441f313b954" />
 > Stop building scripts. Start building durable multi-agent systems.
 
 A one-day, hands-on workshop on the infrastructure layer around an LLM — the **harness** — that
