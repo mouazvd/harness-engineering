@@ -8,6 +8,7 @@ import { WebSocketServer, type WebSocket } from "ws";
 import { ensureSchema, clearEventLog } from "../harness/db";
 import { subscribe, history } from "../harness/bus";
 import { runAgentWorkflow } from "../harness/runtime";
+import { runSupervisorWorkflow } from "../harness/supervisor";
 import type { ClientMessage } from "@shared/events";
 
 const PORT = Number(process.env.PORT ?? 8787);
@@ -18,7 +19,10 @@ async function main() {
   // Point DBOS at the same Postgres for its checkpoint store, then launch it.
   // launch() ALSO recovers any workflows that were mid-flight when the process
   // last died, resuming each from its last completed step.
-  DBOS.setConfig({ name: "harness", systemDatabaseUrl: process.env.DATABASE_URL });
+  DBOS.setConfig({
+    name: "harness",
+    systemDatabaseUrl: process.env.DATABASE_URL,
+  });
   await DBOS.launch();
 
   const app = express();
@@ -57,7 +61,12 @@ async function main() {
       }
 
       if (message.type === "submit_task") {
-        await DBOS.startWorkflow(runAgentWorkflow)(message.input);
+        // Pick the runtime: the single-agent loop, or the supervisor.
+        const workflow =
+          message.mode === "supervised"
+            ? runSupervisorWorkflow
+            : runAgentWorkflow;
+        await DBOS.startWorkflow(workflow)(message.input);
       }
     });
 
@@ -66,7 +75,9 @@ async function main() {
   });
 
   server.listen(PORT, () => {
-    console.log(`harness server listening on http://localhost:${PORT}  (ws: /ws)`);
+    console.log(
+      `harness server listening on http://localhost:${PORT}  (ws: /ws)`,
+    );
   });
 }
 

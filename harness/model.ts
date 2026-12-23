@@ -10,6 +10,7 @@ const ionos = createOpenAICompatible({
   baseURL: "https://openai.inference.de-txl.ionos.com/v1",
   apiKey: process.env.IONOS_API_TOKEN,
   includeUsage: true,
+  supportsStructuredOutputs: true, // send the JSON schema, or the supervisor's plan comes back in the wrong shape
 });
 
 // The one place the model is configured.

@@ -5,7 +5,7 @@ import { EventType } from "@shared/events";
 import { emit } from "./bus";
 import { model } from "./model";
 import { runTool } from "./tools";
-import { triageAgent, agents, billingAgent } from "./agents";
+import { triageAgent, agents } from "./agents";
 import {
   buildContext,
   summarize,
@@ -16,16 +16,8 @@ import {
 
 const MAX_STEPS = 30;
 
-type ToolCall = {
-  toolCallId: string;
-  toolName: string;
-  input: Record<string, unknown>;
-};
-type Turn = {
-  text: string;
-  toolCalls: ToolCall[];
-  responseMessages: ModelMessage[];
-};
+type ToolCall = { toolCallId: string; toolName: string; input: Record<string, unknown> };
+type Turn = { text: string; toolCalls: ToolCall[]; responseMessages: ModelMessage[] };
 
 // One model turn over the hydrated context, using the CURRENT agent's tools.
 async function modelTurn(
@@ -54,10 +46,7 @@ async function modelTurn(
 }
 
 // Execute one tool. Run as a DBOS step so its side effect runs exactly once.
-async function toolStep(
-  workflowId: string,
-  call: ToolCall,
-): Promise<Record<string, unknown>> {
+async function toolStep(workflowId: string, call: ToolCall): Promise<Record<string, unknown>> {
   await emit({
     type: EventType.ToolRequested,
     workflowId,
@@ -79,12 +68,7 @@ function toolResultMessage(call: ToolCall, value: JSONValue): ModelMessage {
   return {
     role: "tool",
     content: [
-      {
-        type: "tool-result",
-        toolCallId: call.toolCallId,
-        toolName: call.toolName,
-        output: { type: "json", value },
-      },
+      { type: "tool-result", toolCallId: call.toolCallId, toolName: call.toolName, output: { type: "json", value } },
     ],
   };
 }
@@ -114,17 +98,12 @@ async function agentWorkflow(input: string): Promise<string> {
     // 1. Compact old turns once the window is over budget.
     if (estimateTokens(turns.flat()) > MAX_CONTEXT_TOKENS) {
       const old: ModelMessage[][] = [];
-      while (
-        turns.length > 1 &&
-        estimateTokens(turns.flat()) > KEEP_CONTEXT_TOKENS
-      ) {
+      while (turns.length > 1 && estimateTokens(turns.flat()) > KEEP_CONTEXT_TOKENS) {
         const oldest = turns.shift();
         if (oldest) old.push(oldest);
       }
       if (old.length > 0) {
-        summary = await DBOS.runStep(() => summarize(old, summary), {
-          name: `summarize-${step}`,
-        });
+        summary = await DBOS.runStep(() => summarize(old, summary), { name: `summarize-${step}` });
         const contextTokens = estimateTokens(
           buildContext(currentAgent.systemPrompt, input, summary, turns),
         );
@@ -143,34 +122,20 @@ async function agentWorkflow(input: string): Promise<string> {
     }
 
     // 2 + 3. Hydrate the CURRENT agent's context and run one turn over it.
-    const context = buildContext(
-      currentAgent.systemPrompt,
-      input,
-      summary,
-      turns,
-    );
-    const turn = await DBOS.runStep(
-      () => modelTurn(workflowId, context, currentAgent.tools),
-      {
-        name: `model-${step}`,
-      },
-    );
+    const context = buildContext(currentAgent.systemPrompt, input, summary, turns);
+    const turn = await DBOS.runStep(() => modelTurn(workflowId, context, currentAgent.tools), {
+      name: `model-${step}`,
+    });
 
     const turnMessages: ModelMessage[] = [...turn.responseMessages];
 
     if (turn.toolCalls.length === 0) {
       await DBOS.runStep(
-        () =>
-          emit({ type: EventType.ModelCompleted, workflowId, text: turn.text }),
+        () => emit({ type: EventType.ModelCompleted, workflowId, text: turn.text }),
         { name: `model-done-${step}` },
       );
       await DBOS.runStep(
-        () =>
-          emit({
-            type: EventType.WorkflowCompleted,
-            workflowId,
-            output: turn.text,
-          }),
+        () => emit({ type: EventType.WorkflowCompleted, workflowId, output: turn.text }),
         { name: "completed" },
       );
       return turn.text;
@@ -183,20 +148,11 @@ async function agentWorkflow(input: string): Promise<string> {
         const reason = String(call.input.reason ?? "");
         const from = currentAgent.name;
         await DBOS.runStep(
-          () =>
-            emit({
-              type: EventType.AgentHandoff,
-              workflowId,
-              from,
-              to,
-              reason,
-            }),
+          () => emit({ type: EventType.AgentHandoff, workflowId, from, to, reason }),
           { name: `handoff-${call.toolCallId}` },
         );
         currentAgent = agents[to] ?? currentAgent;
-        turnMessages.push(
-          toolResultMessage(call, { ok: true, handedOffTo: to }),
-        );
+        turnMessages.push(toolResultMessage(call, { ok: true, handedOffTo: to }));
       } else {
         const output = await DBOS.runStep(() => toolStep(workflowId, call), {
           name: `tool-${call.toolCallId}`,
