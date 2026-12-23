@@ -60,11 +60,13 @@ npm install
 
 ### 2. Configure environment variables
 
-Copy `.dev.vars.example` to `.dev.vars` and fill in your keys. An IONOS AI Model Hub token is the only
-hard requirement; individual lessons note any extra services they need.
+Copy `.dev.vars.example` to `.dev.vars` and fill in your keys. You need an IONOS AI Model Hub token
+and a Postgres connection string (e.g. a free [Neon](https://neon.tech) database). The server creates
+its tables on startup.
 
 ```
 IONOS_API_TOKEN=...
+DATABASE_URL=postgresql://user:password@host/dbname?sslmode=require
 ```
 
 ### 3. Run things
