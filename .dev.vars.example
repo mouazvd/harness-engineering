@@ -2,4 +2,5 @@
 # An LLM provider key is the only hard requirement; individual lessons note
 # any extra services they need.
 
-OPENAI_API_KEY=sk-...
+IONOS_API_TOKEN=...
+DATABASE_URL=NEON_NEW

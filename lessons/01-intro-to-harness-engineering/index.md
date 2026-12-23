@@ -274,7 +274,7 @@ Walk through the loop:
 
 ### Run it
 
-You'll need an API key. Copy `.dev.vars.example` to `.dev.vars` and set `OPENAI_API_KEY`.
+You'll need an API key. Copy `.dev.vars.example` to `.dev.vars` and set `IONOS_API_TOKEN`.
 Then `npm run dev`, open the inspector, and paste the sample task:
 
 ```
