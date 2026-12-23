@@ -1,7 +1,6 @@
 import { generateText } from "ai";
 import type { ModelMessage } from "ai";
 import { model } from "./model";
-import { SYSTEM_PROMPT } from "./system-prompt";
 
 // Compact once the recent-turns window grows past MAX_CONTEXT_TOKENS, peeling
 // the oldest turns into the summary until it's back under KEEP_CONTEXT_TOKENS.
@@ -28,17 +27,19 @@ export function estimateTokens(messages: ModelMessage[]): number {
 // buildContext hydrates the context: the system prompt, the pinned task, the
 // summary of old work, and only the most recent turns verbatim.
 export function buildContext(
+  systemPrompt: string,
   task: string,
   summary: string,
   turns: ModelMessage[][],
 ): ModelMessage[] {
+  // One system message only: Qwen rejects any system message after the first.
+  const system = summary
+    ? `${systemPrompt}\n\nSummary of earlier work so far:\n${summary}`
+    : systemPrompt;
   const context: ModelMessage[] = [
-    { role: "system", content: SYSTEM_PROMPT },
+    { role: "system", content: system },
     { role: "user", content: task }, // the goal is pinned, never summarized away
   ];
-  if (summary) {
-    context.push({ role: "system", content: `Summary of earlier work so far:\n${summary}` });
-  }
   for (const turn of turns) context.push(...turn); // recent turns, verbatim
   return context;
 }

@@ -9,24 +9,9 @@ type Charge = { id: string; amount: number; date: string; description: string };
 // Note the planted duplicate: ch_001 and ch_002 are the same charge.
 const CHARGES: Record<string, Charge[]> = {
   cus_88121: [
-    {
-      id: "ch_001",
-      amount: 4900,
-      date: "2026-05-01",
-      description: "Pro plan — monthly",
-    },
-    {
-      id: "ch_002",
-      amount: 4900,
-      date: "2026-05-01",
-      description: "Pro plan — monthly",
-    },
-    {
-      id: "ch_003",
-      amount: 1500,
-      date: "2026-04-18",
-      description: "Extra seats",
-    },
+    { id: "ch_001", amount: 4900, date: "2026-05-01", description: "Pro plan — monthly" },
+    { id: "ch_002", amount: 4900, date: "2026-05-01", description: "Pro plan — monthly" },
+    { id: "ch_003", amount: 1500, date: "2026-04-18", description: "Extra seats" },
   ],
 };
 
@@ -70,7 +55,6 @@ export const tools = {
       "  • await tools.getCharges(customerId) → [{ id, amount (cents), date, description }]",
       "  • await tools.searchKnowledgeBase(query) → string[]",
       "  • console.log(...) for debugging",
-      "No other tools exist inside the program. Always `await` async calls.",
       "Use `return` to return your result (any JSON value).",
     ].join("\n"),
     inputSchema: z.object({ code: z.string() }),
@@ -88,9 +72,26 @@ export const tools = {
     inputSchema: z.object({ itemId: z.string(), message: z.string() }),
   }),
   sendReply: tool({
-    description:
-      "Send the drafted reply to the customer. This really emails them.",
+    description: "Send the drafted reply to the customer. This really emails them.",
     inputSchema: z.object({ itemId: z.string(), draftId: z.string() }),
+  }),
+
+  // Privileged: only the billing specialist gets this. Moves real money.
+  issueRefund: tool({
+    description: "Issue a refund to the customer. IRREVERSIBLE — this moves real money.",
+    inputSchema: z.object({
+      customerId: z.string(),
+      chargeId: z.string(),
+      amountCents: z.number(),
+    }),
+  }),
+
+  // Hand the conversation to a specialist agent. The harness intercepts this —
+  // it switches the running agent rather than executing a tool.
+  handoff: tool({
+    description:
+      "Hand off the conversation to a specialist agent when the task needs a capability you don't have (e.g. issuing a refund → billing).",
+    inputSchema: z.object({ to: z.enum(["billing"]), reason: z.string() }),
   }),
 };
 
@@ -115,6 +116,13 @@ export async function runTool(
       return { ok: true, draftId: `draft-${args.itemId}` };
     case "sendReply":
       return { sent: true, itemId: args.itemId, draftId: args.draftId };
+    case "issueRefund":
+      return {
+        refunded: true,
+        customerId: args.customerId,
+        chargeId: args.chargeId,
+        amountCents: args.amountCents,
+      };
     default:
       throw new Error(`unknown tool: ${name}`);
   }
