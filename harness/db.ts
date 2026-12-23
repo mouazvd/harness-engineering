@@ -5,7 +5,9 @@ import type { AgentEvent } from "@shared/events";
 
 const connectionString = process.env.DATABASE_URL;
 if (!connectionString) {
-  throw new Error("DATABASE_URL is not set — copy .dev.vars.example to .dev.vars.");
+  throw new Error(
+    "DATABASE_URL is not set — copy .dev.vars.example to .dev.vars.",
+  );
 }
 
 // postgres.js connection (Neon requires SSL, carried in the URL). We keep the
@@ -30,4 +32,8 @@ export async function ensureSchema(): Promise<void> {
       data jsonb NOT NULL
     )
   `;
+}
+
+export async function clearEventLog(): Promise<void> {
+  await client`TRUNCATE event_log`;
 }

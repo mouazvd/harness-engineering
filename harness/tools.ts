@@ -70,6 +70,7 @@ export const tools = {
       "  • await tools.getCharges(customerId) → [{ id, amount (cents), date, description }]",
       "  • await tools.searchKnowledgeBase(query) → string[]",
       "  • console.log(...) for debugging",
+      "No other tools exist inside the program. Always `await` async calls.",
       "Use `return` to return your result (any JSON value).",
     ].join("\n"),
     inputSchema: z.object({ code: z.string() }),
